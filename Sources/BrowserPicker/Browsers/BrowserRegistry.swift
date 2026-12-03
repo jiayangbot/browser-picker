@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Foundation
 
 private struct KnownBrowser {
@@ -37,9 +38,10 @@ private func hiddenBrowserIds() -> Set<String> {
     return Set(config.hiddenBrowserIds)
 }
 
-final class BrowserRegistry {
-    private(set) var browsers: [Browser] = []
-    private(set) var profilesByBrowser: [String: [Profile]] = [:]
+final class BrowserRegistry: ObservableObject {
+    @Published private(set) var browsers: [Browser] = []
+    @Published private(set) var profilesByBrowser: [String: [Profile]] = [:]
+    @Published private(set) var lockedBrowserNames: [String] = []
 
     func refresh() {
         let workspace = NSWorkspace.shared
@@ -68,6 +70,7 @@ final class BrowserRegistry {
         for b in browsers {
             profilesByBrowser[b.id] = ProfileDiscovery.profiles(for: b)
         }
+        lockedBrowserNames = browsers.filter(ProfileDiscovery.isLocked).map(\.name)
     }
 
     func launchTargets() -> [LaunchTarget] {
@@ -86,4 +89,24 @@ final class BrowserRegistry {
     }
 
     func browser(id: String) -> Browser? { browsers.first { $0.id == id } }
+
+    func launchTarget(browserId: String, profileDirectory: String?) -> LaunchTarget? {
+        guard let browser = browser(id: browserId) else { return nil }
+        let profile = profileDirectory.flatMap { directory in
+            (profilesByBrowser[browserId] ?? []).first { $0.directory == directory }
+        }
+        return LaunchTarget(browser: browser, profile: profile)
+    }
+
+    func targetName(browserId: String, profileDirectory: String?) -> String {
+        guard let browser = browser(id: browserId) else {
+            if let profileDirectory { return "\(browserId) — \(profileDirectory)" }
+            return browserId
+        }
+        guard let profileDirectory else { return browser.name }
+        if let profile = (profilesByBrowser[browserId] ?? []).first(where: { $0.directory == profileDirectory }) {
+            return "\(browser.name) — \(profile.displayName)"
+        }
+        return "\(browser.name) — \(profileDirectory)"
+    }
 }

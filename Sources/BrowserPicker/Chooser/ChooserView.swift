@@ -1,15 +1,42 @@
 import AppKit
 import SwiftUI
 
+enum RememberChoice: Hashable {
+    case once
+    case pattern(String)
+
+    var label: String {
+        switch self {
+        case .once: "Just once"
+        case .pattern(let pattern): pattern
+        }
+    }
+}
+
 @MainActor
 final class ChooserState: ObservableObject {
     @Published var url: URL?
     @Published var query: String = ""
+    @Published var lockedBrowserNames: [String] = []
     @Published var targets: [LaunchTarget] = []
     @Published var recents: [LaunchTarget] = []
     @Published var selectedIndex: Int = 0
+    @Published var rememberChoices: [RememberChoice] = [.once]
+    @Published var rememberIndex: Int = 0
+    @Published var usualTargetID: String?
     var onPick: ((LaunchTarget) -> Void)?
     var onCancel: (() -> Void)?
+    var onSettings: (() -> Void)?
+
+    var rememberChoice: RememberChoice {
+        guard rememberChoices.indices.contains(rememberIndex) else { return .once }
+        return rememberChoices[rememberIndex]
+    }
+
+    func cycleRemember() {
+        guard !rememberChoices.isEmpty else { return }
+        rememberIndex = (rememberIndex + 1) % rememberChoices.count
+    }
 }
 
 struct ChooserView: View {
@@ -104,14 +131,14 @@ struct ChooserView: View {
             Divider()
             footer
         }
-        .frame(width: 400, height: 580)
+        .frame(width: 480, height: 640)
         .background(VisualEffect().ignoresSafeArea())
         .onAppear { searchFocused = true }
         .onKeyPress { handleKey($0) }
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 8) {
             if let url = state.url {
                 Text(url.absoluteString)
                     .font(.system(size: 10, design: .monospaced))
@@ -119,12 +146,49 @@ struct ChooserView: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
-            TextField("Search browsers and profiles", text: $state.query)
-                .textFieldStyle(.plain)
-                .font(.system(size: 16))
-                .focused($searchFocused)
-                .onChange(of: state.query) { _, _ in state.selectedIndex = 0 }
-                .onSubmit { commitSelection() }
+            if !state.lockedBrowserNames.isEmpty {
+                HStack(spacing: 8) {
+                    Image(systemName: "lock.fill").foregroundStyle(.orange)
+                    Text("\(state.lockedBrowserNames.joined(separator: ", ")) profiles are hidden until Browser Picker has Full Disk Access.")
+                        .font(.system(size: 11))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 4)
+                    Button("Allow…") {
+                        if let url = URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AllFiles") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    }
+                    .controlSize(.small)
+                }
+                .padding(8)
+                .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Remember")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.secondary)
+                Picker("Remember", selection: $state.rememberIndex) {
+                    ForEach(state.rememberChoices.indices, id: \.self) { index in
+                        Text(state.rememberChoices[index].label).tag(index)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .controlSize(.small)
+                .accessibilityLabel("Remember")
+                .help("Save a rule for a pattern, or open this link once. ⌘R cycles the choice.")
+            }
+            TextField("Search browsers and profiles", text: Binding(
+                get: { state.query },
+                set: { newValue in
+                    state.query = newValue
+                    state.selectedIndex = 0
+                }
+            ))
+            .textFieldStyle(.plain)
+            .font(.system(size: 16))
+            .focused($searchFocused)
+            .onSubmit { commitSelection() }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
@@ -193,6 +257,14 @@ struct ChooserView: View {
                     .font(.system(size: 16, weight: .medium))
             }
             Spacer(minLength: 8)
+            if target.id == state.usualTargetID {
+                Text("Usually")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Capsule(style: .continuous).fill(Color.primary.opacity(0.08)))
+            }
             if index < 9 {
                 Text("\(index + 1)")
                     .font(.system(size: 11, weight: .semibold).monospacedDigit())
@@ -217,9 +289,12 @@ struct ChooserView: View {
     }
 
     private var footer: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
+            Button("Settings…") { state.onSettings?() }
+                .buttonStyle(.link)
+                .font(.system(size: 11))
             Spacer()
-            Text("⏎ open · esc cancel")
+            Text("⌘R remember · ⌘, settings · ⏎ open · esc")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
         }

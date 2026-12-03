@@ -45,6 +45,16 @@ enum ChromiumLocalState {
 }
 
 enum ProfileDiscovery {
+    /// macOS can block reading another app's data dir until Browser Picker has Full Disk Access.
+    static func isLocked(_ browser: Browser) -> Bool {
+        guard case .chromium(let vendor) = browser.family else { return false }
+        let root = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support", isDirectory: true)
+            .appendingPathComponent(vendor.supportDirectory, isDirectory: true)
+        return FileManager.default.fileExists(atPath: root.path)
+            && (try? FileManager.default.contentsOfDirectory(atPath: root.path)) == nil
+    }
+
     static func profiles(for browser: Browser) -> [Profile] {
         guard case .chromium(let vendor) = browser.family else { return [] }
         let root = FileManager.default.homeDirectoryForCurrentUser

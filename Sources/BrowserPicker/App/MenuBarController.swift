@@ -3,8 +3,8 @@ import AppKit
 @MainActor
 protocol MenuBarActions: AnyObject {
     func showChooser()
+    func showSettings()
     func refreshBrowsers()
-    func revealRulesFile()
     func quit()
 }
 
@@ -52,9 +52,8 @@ final class MenuBarController {
         menu.addItem(.separator())
 
         menu.addItem(NSMenuItem(title: "Open Chooser…", action: #selector(openChooser), keyEquivalent: "o"))
-        menu.addItem(NSMenuItem(title: "Refresh Browsers", action: #selector(refreshBrowsers), keyEquivalent: "r"))
-        menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Reveal Rules File", action: #selector(revealRules), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ","))
+        menu.addItem(NSMenuItem(title: "Refresh Browsers", action: #selector(refreshBrowsers), keyEquivalent: ""))
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "About \(title)", action: #selector(showAbout), keyEquivalent: ""))
         menu.addItem(.separator())
@@ -67,8 +66,8 @@ final class MenuBarController {
     }
 
     @objc private func openChooser() { actions?.showChooser() }
+    @objc private func openSettings() { actions?.showSettings() }
     @objc private func refreshBrowsers() { actions?.refreshBrowsers() }
-    @objc private func revealRules() { actions?.revealRulesFile() }
     @objc private func quit() { actions?.quit() }
 
     @objc private func showAbout() {

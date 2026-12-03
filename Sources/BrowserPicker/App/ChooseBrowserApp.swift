@@ -14,10 +14,12 @@ struct BrowserPickerMain {
 @MainActor
 final class BrowserPickerApp: NSObject, NSApplicationDelegate, MenuBarActions {
     private var chooserController: ChooserWindowController?
+    private var settingsController: SettingsWindowController?
     private var menuBar: MenuBarController?
     private let browserRegistry = BrowserRegistry()
     private let launcher = Launcher()
     private let rules = RulesEngine()
+    private let history = HistoryStore()
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSAppleEventManager.shared().setEventHandler(
@@ -35,6 +37,11 @@ final class BrowserPickerApp: NSObject, NSApplicationDelegate, MenuBarActions {
         if CommandLine.arguments.contains("--show-chooser") {
             showChooser()
         }
+        let askedKey = "askedDefaultBrowser"
+        if !DefaultBrowserHelper.isDefaultBrowser, !UserDefaults.standard.bool(forKey: askedKey) {
+            UserDefaults.standard.set(true, forKey: askedKey)
+            DispatchQueue.main.async { _ = DefaultBrowserHelper.confirmDefaultOrProceed(pendingURL: nil) }
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -45,12 +52,15 @@ final class BrowserPickerApp: NSObject, NSApplicationDelegate, MenuBarActions {
         present(url: URL(string: "https://example.com")!)
     }
 
-    func refreshBrowsers() {
-        browserRegistry.refresh()
+    func showSettings() {
+        if settingsController == nil {
+            settingsController = SettingsWindowController(registry: browserRegistry, rules: rules, history: history)
+        }
+        settingsController?.show()
     }
 
-    func revealRulesFile() {
-        NSWorkspace.shared.activateFileViewerSelecting([rules.rulesFileURL])
+    func refreshBrowsers() {
+        browserRegistry.refresh()
     }
 
     func quit() {
@@ -68,11 +78,17 @@ final class BrowserPickerApp: NSObject, NSApplicationDelegate, MenuBarActions {
     }
 
     private func route(url: URL) {
-        if url.scheme == "http" || url.scheme == "https", !DefaultBrowserHelper.isDefaultBrowser {
-            _ = DefaultBrowserHelper.confirmDefaultOrProceed(pendingURL: url)
+        if NSEvent.modifierFlags.contains(.option) {
+            present(url: url)
             return
         }
         if let target = rules.match(url: url, in: browserRegistry) {
+            history.record(url: url, browserId: target.browser.id, profileDirectory: target.profile?.directory, via: .rule)
+            launcher.launch(url: url, target: target)
+            return
+        }
+        if let target = history.learnedLaunchTarget(for: url, registry: browserRegistry) {
+            history.record(url: url, browserId: target.browser.id, profileDirectory: target.profile?.directory, via: .learned)
             launcher.launch(url: url, target: target)
             return
         }
@@ -81,7 +97,13 @@ final class BrowserPickerApp: NSObject, NSApplicationDelegate, MenuBarActions {
 
     private func present(url: URL) {
         if chooserController == nil {
-            chooserController = ChooserWindowController(registry: browserRegistry, launcher: launcher, rules: rules)
+            chooserController = ChooserWindowController(
+                registry: browserRegistry,
+                launcher: launcher,
+                rules: rules,
+                history: history,
+                onSettings: { [weak self] in self?.showSettings() }
+            )
         }
         chooserController?.present(url: url)
     }

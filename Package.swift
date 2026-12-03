@@ -16,7 +16,11 @@ let package = Package(
                     "-Xlinker", "27.0",
                 ]),
             ]
-        )
+        ),
+        .testTarget(
+            name: "BrowserPickerTests",
+            dependencies: ["BrowserPicker"]
+        ),
     ],
     swiftLanguageModes: [.v5]
 )

@@ -53,8 +53,8 @@ enum DefaultBrowserHelper {
         let alert = NSAlert()
         alert.messageText = "Set Browser Picker as default browser?"
         alert.informativeText = """
-        Links from other apps open in the current default browser until Browser Picker is your default browser. \
-        Rules and the picker only run for http(s) URLs handled by Browser Picker.
+        Links you click in other apps go through Browser Picker only when it is your default browser. \
+        You can change this later in Settings → General.
         """
         alert.addButton(withTitle: "Make Default")
         alert.addButton(withTitle: "Not Now")
