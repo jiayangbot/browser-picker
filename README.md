@@ -8,6 +8,9 @@ Click an `http` or `https` link, choose an installed browser and profile, or sav
 
 ## Install
 
+Requires macOS 26 or later on Apple silicon (M1 or newer). Intel Macs are not supported.
+
+
 Download the DMG from [Releases](https://github.com/jiayangbot/browser-picker/releases), open it, and drag **Browser Picker** to **Applications**.
 
 The build is ad-hoc signed. On first launch, right-click the app and choose **Open**, or run:
@@ -22,7 +25,7 @@ xattr -dr com.apple.quarantine "/Applications/Browser Picker.app"
 
 ## Build from source
 
-macOS 14+, Swift 5.9.
+macOS 26+ on Apple silicon, Xcode 26+ (Swift 6.2).
 
 ```bash
 git clone https://github.com/jiayangbot/browser-picker.git
@@ -30,7 +33,7 @@ cd browser-picker
 ./Scripts/make_dmg.sh
 ```
 
-That writes `build/BrowserPicker-1.0.0.dmg`. A debug app is `./Scripts/build_app.sh debug`.
+That writes `build/BrowserPicker-1.1.0.dmg`. A debug app is `./Scripts/build_app.sh debug`.
 
 ## Credit
 

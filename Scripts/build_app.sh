@@ -8,22 +8,10 @@ CONFIG="${1:-release}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-case "$CONFIG" in
-    debug)
-        echo "==> swift build -c debug"
-        swift build -c debug
-        BIN_PATH="$(swift build -c debug --show-bin-path)"
-        ;;
-    release)
-        echo "==> swift build -c release --arch arm64 --arch x86_64"
-        swift build -c release --arch arm64 --arch x86_64
-        BIN_PATH="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)"
-        ;;
-    *)
-        echo "usage: $0 [debug|release]" >&2
-        exit 1
-        ;;
-esac
+[[ "$CONFIG" == debug || "$CONFIG" == release ]] || { echo "usage: $0 [debug|release]" >&2; exit 1; }
+echo "==> swift build -c $CONFIG --arch arm64"
+swift build -c "$CONFIG" --arch arm64
+BIN_PATH="$(swift build -c "$CONFIG" --arch arm64 --show-bin-path)"
 
 APP="$ROOT/build/Browser Picker.app"
 CONTENTS="$APP/Contents"
